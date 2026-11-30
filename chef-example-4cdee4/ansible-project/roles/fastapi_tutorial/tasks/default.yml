@@ -90,7 +90,8 @@
     databases: "{{ postgres_database }}"
     users: "{{ postgres_username }}"
     source: "{{ item }}"
-    method: scram-sha-256
+    # md5 also accepts scram-sha-256 passwords; RHEL 9 PostgreSQL 13 stores md5 by default
+    method: md5
     create: false
   loop: ["127.0.0.1/32", "::1/128"]
   register: fastapi_tutorial_pg_hba
