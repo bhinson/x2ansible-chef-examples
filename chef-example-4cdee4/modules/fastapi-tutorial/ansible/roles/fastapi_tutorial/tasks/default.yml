@@ -67,6 +67,13 @@
     requirements: "{{ fastapi_tutorial_app_path }}/requirements.txt"
     virtualenv: "{{ fastapi_tutorial_app_path }}/venv"
     virtualenv_command: "{{ fastapi_tutorial_python }} -m venv"
+
+- name: Install extra Python packages the application needs at run time
+  ansible.builtin.pip:
+    name: "{{ fastapi_tutorial_extra_pip_packages }}"
+    virtualenv: "{{ fastapi_tutorial_app_path }}/venv"
+    virtualenv_command: "{{ fastapi_tutorial_python }} -m venv"
+  when: fastapi_tutorial_extra_pip_packages | length > 0
 # Configure and start PostgreSQL service
 
 - name: Enable and start PostgreSQL service

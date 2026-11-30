@@ -17,3 +17,8 @@ fastapi_tutorial_api_version: 1.0.0
 fastapi_tutorial_secure_logging: true
 # Python for the application virtualenv: the tutorial needs Python 3.10+ (RHEL 9's python3 is 3.9)
 fastapi_tutorial_python: "{{ 'python3.12' if ansible_facts['os_family'] == 'RedHat' else 'python3' }}"
+
+# Extra pip packages: the app's requirements are unpinned, and SQLAlchemy 2.1+ uses psycopg (version 3) for
+# postgresql:// URLs while the app only lists psycopg2-binary
+fastapi_tutorial_extra_pip_packages:
+  - psycopg[binary]
