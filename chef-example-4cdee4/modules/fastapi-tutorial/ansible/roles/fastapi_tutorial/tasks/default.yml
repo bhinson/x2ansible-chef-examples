@@ -86,7 +86,6 @@
 
 - name: Create PostgreSQL database  # noqa: L039 - postgres_database and postgres_username injected by AAP credential type at runtime
   community.postgresql.postgresql_db:
-    login_db: postgres
     name: "{{ postgres_database }}"
     owner: "{{ postgres_username }}"
     state: present
