@@ -1,0 +1,6 @@
+---
+# Collections the published x2ansible projects need. AAP installs collections only from collections/requirements.yml
+# at the repository root; x2ansible writes its projects to subfolders (and listed none for fastapi_tutorial).
+collections:
+  - name: community.postgresql
+    version: ">=3.0.0"
