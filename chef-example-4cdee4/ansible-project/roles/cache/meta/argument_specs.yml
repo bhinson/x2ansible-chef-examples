@@ -1,0 +1,100 @@
+---
+argument_specs:
+  main:
+    short_description: Configure memcached and Redis caching services
+    description:
+      - Installs and configures both memcached and Redis caching services.
+      - Configures a single memcached instance with systemd unit.
+      - Configures a single Redis instance with password authentication.
+      - Removes unwanted Redis replication settings from configuration.
+    options:
+      cache_memcached_memory:
+        type: int
+        required: false
+        default: 64
+        description: Memory allocation for memcached in MB.
+      cache_memcached_port:
+        type: int
+        required: false
+        default: 11211
+        description: TCP port for memcached to listen on.
+      cache_memcached_udp_port:
+        type: int
+        required: false
+        default: 11211
+        description: UDP port for memcached to listen on.
+      cache_memcached_listen:
+        type: str
+        required: false
+        default: 0.0.0.0
+        description: IP address for memcached to bind to.
+      cache_memcached_maxconn:
+        type: int
+        required: false
+        default: 1024
+        description: Maximum number of simultaneous connections for memcached.
+      cache_memcached_max_object_size:
+        type: str
+        required: false
+        default: 1m
+        description: Maximum size of objects stored in memcached.
+      cache_memcached_ulimit:
+        type: int
+        required: false
+        default: 1024
+        description: File descriptor limit for memcached process.
+      cache_memcached_log_level:
+        type: str
+        required: false
+        default: info
+        description: Log level for memcached service.
+      cache_memcached_logfilepath:
+        type: str
+        required: false
+        default: /var/log/memcached
+        description: Directory path for memcached log files.
+      cache_memcached_runpath:
+        type: str
+        required: false
+        default: /var/run/memcached
+        description: Directory path for memcached runtime files.
+      cache_redis_port:
+        type: str
+        required: false
+        default: "6379"
+        description: TCP port for Redis instance.
+      cache_redis_base_piddir:
+        type: str
+        required: false
+        default: /run/redis
+        description: Base directory for Redis PID files.
+      cache_redis_log_dir:
+        type: str
+        required: false
+        default: /var/log/redis
+        description: Directory for Redis log files.
+      cache_redis_config_path:
+        type: str
+        required: false
+        default: /etc/redis/6379.conf
+        description: Path to Redis configuration file.
+      cache_redis_remove_config_patterns:
+        type: list
+        elements: str
+        required: false
+        default:
+          - ^replica-serve-stale-data.*$
+          - ^replica-read-only.*$
+          - ^repl-ping-replica-period.*$
+          - ^client-output-buffer-limit.*$
+          - ^replica-priority.*$
+        description: List of regex patterns to remove from Redis config.
+      cache_secure_logging:
+        type: bool
+        required: false
+        default: true
+        description: Enable secure logging to hide sensitive output.
+      redis_password:
+        type: str
+        required: true
+        description: Redis authentication password, injected by AAP credential type.

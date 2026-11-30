@@ -1,0 +1,29 @@
+[Unit]
+Description=memcached instance memcached
+After=network.target
+
+[Service]
+User={{ cache_memcached_user }}
+LimitNOFILE={{ cache_memcached_ulimit }}
+ExecStart=/usr/bin/memcached -m {{ cache_memcached_memory }} -u {{ cache_memcached_user }} -c {{ cache_memcached_maxconn }} -I {{ cache_memcached_max_object_size }} -U {{ cache_memcached_udp_port }} -p {{ cache_memcached_port }} -l {{ cache_memcached_listen }} -v
+Restart=on-failure
+
+# Various security configurations from:
+# https://github.com/memcached/memcached/blob/master/scripts/memcached.service
+PrivateTmp=true
+ProtectSystem=full
+NoNewPrivileges=true
+PrivateDevices=true
+CapabilityBoundingSet=CAP_SETGID CAP_SETUID CAP_SYS_RESOURCE
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+{% if ansible_facts['os_family'] != 'RedHat' or ansible_facts['distribution_major_version'] | int >= 8 %}
+RestrictNamespaces=true
+RestrictRealtime=true
+ProtectControlGroups=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+MemoryDenyWriteExecute=true
+{% endif %}
+
+[Install]
+WantedBy=multi-user.target

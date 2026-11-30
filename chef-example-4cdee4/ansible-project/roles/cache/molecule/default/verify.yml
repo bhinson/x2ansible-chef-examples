@@ -1,0 +1,326 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: true
+  vars:
+    redis_password: redis_secure_password_123
+  tasks:
+    # ============================================================================
+    # MEMCACHED VERIFICATION
+    # ============================================================================
+
+    - name: Check memcached systemd unit file exists
+      ansible.builtin.stat:
+        path: /etc/systemd/system/memcached.service
+      register: memcached_unit_stat
+
+    - name: Assert memcached systemd unit file exists
+      ansible.builtin.assert:
+        that:
+          - memcached_unit_stat.stat.exists
+          - memcached_unit_stat.stat.isreg
+        fail_msg: "Memcached systemd unit file not found"
+
+    - name: Gather service facts
+      ansible.builtin.service_facts:
+
+    - name: Assert memcached service is running and enabled
+      ansible.builtin.assert:
+        that:
+          - "'memcached.service' in ansible_facts.services"
+          - ansible_facts.services['memcached.service'].state == 'running'
+          - ansible_facts.services['memcached.service'].status == 'enabled'
+        fail_msg: "Memcached service is not running or enabled"
+
+    - name: Check memcached log directory exists
+      ansible.builtin.stat:
+        path: /var/log/memcached
+      register: memcached_logdir_stat
+
+    - name: Assert memcached log directory exists
+      ansible.builtin.assert:
+        that:
+          - memcached_logdir_stat.stat.exists
+          - memcached_logdir_stat.stat.isdir
+          - memcached_logdir_stat.stat.mode == '0755'
+        fail_msg: "Memcached log directory not found or incorrect permissions"
+
+    - name: Check memcached run directory exists
+      ansible.builtin.stat:
+        path: /var/run/memcached
+      register: memcached_rundir_stat
+
+    - name: Assert memcached run directory exists
+      ansible.builtin.assert:
+        that:
+          - memcached_rundir_stat.stat.exists
+          - memcached_rundir_stat.stat.isdir
+          - memcached_rundir_stat.stat.mode == '0755'
+        fail_msg: "Memcached run directory not found or incorrect permissions"
+
+    - name: Check default memcached config files are removed
+      ansible.builtin.stat:
+        path: "{{ item_config_check.path }}"
+      loop:
+        - path: /etc/memcached.conf
+        - path: /etc/sysconfig/memcached
+        - path: /etc/default/memcached
+      loop_control:
+        loop_var: item_config_check
+      register: default_config_stat_results
+
+    - name: Assert default memcached config files are removed
+      ansible.builtin.assert:
+        that:
+          - not item_result.stat.exists
+        fail_msg: "Default memcached config file still exists"
+      loop: "{{ default_config_stat_results.results }}"
+      loop_control:
+        loop_var: item_result
+
+    - name: Wait for memcached TCP port 11211
+      ansible.builtin.wait_for:
+        host: 0.0.0.0
+        port: 11211
+        timeout: 30
+        state: started
+
+    - name: Test memcached connectivity
+      ansible.builtin.command:
+        cmd: nc -z localhost 11211
+      changed_when: false
+
+    - name: Test memcached version command
+      ansible.builtin.shell:
+        cmd: "set -o pipefail; echo -e \"version\\r\
+quit\" | nc localhost 11211"
+        executable: /bin/bash
+      changed_when: false
+      register: memcached_version_result
+
+    - name: Assert memcached version response
+      ansible.builtin.assert:
+        that:
+          - "'VERSION' in memcached_version_result.stdout"
+        fail_msg: "Memcached did not respond to version command"
+
+    - name: Test memcached stats command
+      ansible.builtin.shell:
+        cmd: "set -o pipefail; echo -e \"stats settings\\r\
+quit\" | nc localhost 11211"
+        executable: /bin/bash
+      changed_when: false
+      register: memcached_stats_result
+
+    - name: Assert memcached configuration parameters
+      ansible.builtin.assert:
+        that:
+          - "'maxconns 1024' in memcached_stats_result.stdout"
+          - "'tcp_port 11211' in memcached_stats_result.stdout"
+          - "'udp_port 11211' in memcached_stats_result.stdout"
+        fail_msg: "Memcached configuration parameters incorrect"
+
+    - name: Test memcached set/get operation
+      ansible.builtin.shell:
+        cmd: "set -o pipefail; echo -e \"set test_key 0 60 5\\r\
+hello\\r\
+get test_key\\r\
+quit\" | nc localhost 11211"
+        executable: /bin/bash
+      changed_when: false
+      register: memcached_setget_result
+
+    - name: Assert memcached set/get operation works
+      ansible.builtin.assert:
+        that:
+          - "'STORED' in memcached_setget_result.stdout"
+          - "'hello' in memcached_setget_result.stdout"
+        fail_msg: "Memcached set/get operation failed"
+
+    # ============================================================================
+    # REDIS VERIFICATION
+    # ============================================================================
+
+    - name: Check Redis configuration file exists
+      ansible.builtin.stat:
+        path: /etc/redis/6379.conf
+      register: redis_config_stat
+
+    - name: Assert Redis configuration file exists
+      ansible.builtin.assert:
+        that:
+          - redis_config_stat.stat.exists
+          - redis_config_stat.stat.isreg
+        fail_msg: "Redis configuration file not found"
+
+    - name: Read Redis configuration file
+      ansible.builtin.slurp:
+        src: /etc/redis/6379.conf
+      register: redis_config_content
+
+    - name: Decode Redis configuration
+      ansible.builtin.set_fact:  # noqa: M005 - redis_config_content registered by prior slurp; decode pattern safe for Ansible 2.19+
+        redis_config_decoded: "{{ redis_config_content.content | b64decode }}"
+
+    - name: Assert Redis password is configured
+      ansible.builtin.assert:
+        that:
+          - "'requirepass' in redis_config_decoded"
+        fail_msg: "Redis requirepass not configured"
+
+    - name: Assert Redis port is configured
+      ansible.builtin.assert:
+        that:
+          - "'port 6379' in redis_config_decoded"
+        fail_msg: "Redis port not configured correctly"
+
+    - name: Assert unwanted replication settings removed
+      ansible.builtin.assert:
+        that:
+          - "'replica-serve-stale-data' not in redis_config_decoded"
+          - "'replica-read-only' not in redis_config_decoded"
+          - "'repl-ping-replica-period' not in redis_config_decoded"
+          - "'replica-priority' not in redis_config_decoded"
+        fail_msg: "Unwanted Redis replication settings still present"
+
+    - name: Check Redis log directory exists
+      ansible.builtin.stat:
+        path: /var/log/redis
+      register: redis_logdir_stat
+
+    - name: Assert Redis log directory exists
+      ansible.builtin.assert:
+        that:
+          - redis_logdir_stat.stat.exists
+          - redis_logdir_stat.stat.isdir
+          - redis_logdir_stat.stat.mode == '0755'
+          - redis_logdir_stat.stat.pw_name == 'redis'
+          - redis_logdir_stat.stat.gr_name == 'redis'
+        fail_msg: "Redis log directory not found or incorrect permissions"
+
+    - name: Check Redis PID directory exists
+      ansible.builtin.stat:
+        path: /run/redis
+      register: redis_piddir_stat
+
+    - name: Assert Redis PID directory exists
+      ansible.builtin.assert:
+        that:
+          - redis_piddir_stat.stat.exists
+          - redis_piddir_stat.stat.isdir
+          - redis_piddir_stat.stat.pw_name == 'redis'
+          - redis_piddir_stat.stat.gr_name == 'redis'
+        fail_msg: "Redis PID directory not found or incorrect ownership"
+
+    - name: Gather service facts again for Redis
+      ansible.builtin.service_facts:
+
+    - name: Assert Redis service is running (Debian)
+      ansible.builtin.assert:
+        that:
+          - "'redis-server.service' in ansible_facts.services"
+          - ansible_facts.services['redis-server.service'].state == 'running'
+          - ansible_facts.services['redis-server.service'].status == 'enabled'
+        fail_msg: "Redis service is not running or enabled"
+      when: ansible_facts.os_family == 'Debian'
+
+    - name: Assert Redis service is running (RedHat)
+      ansible.builtin.assert:
+        that:
+          - "'redis@6379.service' in ansible_facts.services"
+          - "ansible_facts.services['redis@6379.service'].state == 'running'"
+          - "ansible_facts.services['redis@6379.service'].status == 'enabled'"
+        fail_msg: "Redis service is not running or enabled"
+      when: ansible_facts.os_family == 'RedHat'
+
+    - name: Wait for Redis TCP port 6379
+      ansible.builtin.wait_for:
+        host: localhost
+        port: 6379
+        timeout: 30
+        state: started
+
+    - name: Test Redis connectivity with authentication  # noqa: R101 - redis_password from playbook vars, not user input
+      ansible.builtin.command:
+        cmd: redis-cli -p 6379 -a {{ redis_password }} ping
+      changed_when: false
+      register: redis_ping_result
+      no_log: true
+
+    - name: Assert Redis responds to authenticated ping
+      ansible.builtin.assert:
+        that:
+          - redis_ping_result.stdout == 'PONG'
+        fail_msg: "Redis did not respond to authenticated ping"
+
+    - name: Test Redis connection fails without password
+      ansible.builtin.command:
+        cmd: redis-cli -p 6379 ping
+      changed_when: false
+      register: redis_noauth_result
+      failed_when: false
+
+    - name: Assert Redis requires authentication
+      ansible.builtin.assert:
+        that:
+          - redis_noauth_result.rc != 0
+          - "'NOAUTH' in redis_noauth_result.stdout or 'NOAUTH' in redis_noauth_result.stderr"
+        fail_msg: "Redis does not require authentication"
+
+    - name: Test Redis set operation  # noqa: R101 - redis_password from playbook vars, not user input
+      ansible.builtin.command:
+        cmd: redis-cli -p 6379 -a {{ redis_password }} SET molecule_test_key molecule_test_value
+      changed_when: false
+      register: redis_set_result
+      no_log: true
+
+    - name: Assert Redis set operation succeeded
+      ansible.builtin.assert:
+        that:
+          - redis_set_result.stdout == 'OK'
+        fail_msg: "Redis set operation failed"
+
+    - name: Test Redis get operation  # noqa: R101 - redis_password from playbook vars, not user input
+      ansible.builtin.command:
+        cmd: redis-cli -p 6379 -a {{ redis_password }} GET molecule_test_key
+      changed_when: false
+      register: redis_get_result
+      no_log: true
+
+    - name: Assert Redis get operation succeeded
+      ansible.builtin.assert:
+        that:
+          - redis_get_result.stdout == 'molecule_test_value'
+        fail_msg: "Redis get operation failed"
+
+    - name: Clean up Redis test key  # noqa: R101 - redis_password from playbook vars, not user input
+      ansible.builtin.command:
+        cmd: redis-cli -p 6379 -a {{ redis_password }} DEL molecule_test_key
+      changed_when: false
+      no_log: true
+
+    - name: Get Redis info  # noqa: R101 - redis_password from playbook vars, not user input
+      ansible.builtin.command:
+        cmd: redis-cli -p 6379 -a {{ redis_password }} INFO server
+      changed_when: false
+      register: redis_info_result
+      no_log: true
+
+    - name: Assert Redis info command works
+      ansible.builtin.assert:
+        that:
+          - "'redis_version' in redis_info_result.stdout"
+        fail_msg: "Redis INFO command failed"
+
+    # ============================================================================
+    # COMBINED VERIFICATION
+    # ============================================================================
+
+    - name: Verify both cache services are running
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.services['memcached.service'].state == 'running'
+          - >-
+            (ansible_facts.os_family == 'Debian' and ansible_facts.services['redis-server.service'].state == 'running') or
+            (ansible_facts.os_family == 'RedHat' and ansible_facts.services['redis@6379.service'].state == 'running')
+        fail_msg: "Both cache services are not running"

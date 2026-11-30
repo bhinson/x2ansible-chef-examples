@@ -1,0 +1,5 @@
+---
+# RedHat/CentOS specific variables
+cache_memcached_user: memcached
+cache_redis_package_name: redis
+cache_redis_service_name: redis@{{ cache_redis_port }}
