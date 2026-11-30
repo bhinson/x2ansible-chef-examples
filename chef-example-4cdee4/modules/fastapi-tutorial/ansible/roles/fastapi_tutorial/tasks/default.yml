@@ -94,7 +94,7 @@
 
 - name: Grant privileges on database to user  # noqa: L039 - postgres_database and postgres_username injected by AAP credential type at runtime
   community.postgresql.postgresql_privs:
-    database: "{{ postgres_database }}"
+    login_db: "{{ postgres_database }}"
     state: present
     privs: ALL
     type: database
