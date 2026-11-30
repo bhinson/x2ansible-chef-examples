@@ -83,6 +83,25 @@
     enabled: true
 # Create PostgreSQL database user and database with AAP credentials
 
+- name: Allow password logins for the application on the loopback addresses (RHEL defaults to ident)
+  community.postgresql.postgresql_pg_hba:
+    dest: /var/lib/pgsql/data/pg_hba.conf
+    contype: host
+    databases: "{{ postgres_database }}"
+    users: "{{ postgres_username }}"
+    source: "{{ item }}"
+    method: scram-sha-256
+    create: false
+  loop: [127.0.0.1/32, ::1/128]
+  register: fastapi_tutorial_pg_hba
+  when: ansible_facts['os_family'] == 'RedHat'
+
+- name: Reload PostgreSQL after authentication changes
+  ansible.builtin.service:
+    name: postgresql
+    state: reloaded
+  when: fastapi_tutorial_pg_hba is changed
+
 - name: Create PostgreSQL database user  # noqa: L039 - postgres_username and postgres_password injected by AAP credential type at runtime
   community.postgresql.postgresql_user:
     login_db: postgres
