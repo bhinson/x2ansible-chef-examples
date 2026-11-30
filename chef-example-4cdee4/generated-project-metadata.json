@@ -1,0 +1,20 @@
+[
+  {
+    "name": "nginx-multisite",
+    "path": "cookbooks/nginx-multisite",
+    "description": "Multi-site nginx web server with SSL/TLS termination, self-signed certificate generation, security hardening (fail2ban, UFW firewall, SSH hardening), and dynamic virtual host configuration from data bags.",
+    "technology": "Chef"
+  },
+  {
+    "name": "cache",
+    "path": "cookbooks/cache",
+    "description": "Distributed caching layer with Redis (authenticated) and Memcached services, including custom Redis configuration fixes for compatibility.",
+    "technology": "Chef"
+  },
+  {
+    "name": "fastapi-tutorial",
+    "path": "cookbooks/fastapi-tutorial",
+    "description": "FastAPI Python web application with PostgreSQL database backend, including git-based deployment, Python virtual environment, systemd service management, and database initialization.",
+    "technology": "Chef"
+  }
+]
