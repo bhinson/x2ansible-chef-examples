@@ -1,0 +1,16 @@
+---
+# handlers file for cache
+
+- name: Restart memcached
+  ansible.builtin.service:
+    name: memcached
+    state: restarted
+
+- name: Reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Restart redis
+  ansible.builtin.service:
+    name: "{{ cache_redis_service_name }}"
+    state: restarted

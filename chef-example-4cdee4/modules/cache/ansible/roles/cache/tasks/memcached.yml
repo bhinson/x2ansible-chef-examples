@@ -1,0 +1,5 @@
+---
+# memcached configuration tasks
+
+- name: Include memcached instance tasks
+  ansible.builtin.include_tasks: memcached_instance.yml

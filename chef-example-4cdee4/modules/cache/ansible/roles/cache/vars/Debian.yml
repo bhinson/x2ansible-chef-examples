@@ -1,0 +1,5 @@
+---
+# Debian/Ubuntu specific variables
+cache_memcached_user: memcache
+cache_redis_package_name: redis-server
+cache_redis_service_name: redis-server

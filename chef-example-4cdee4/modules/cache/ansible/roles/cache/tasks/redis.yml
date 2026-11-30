@@ -1,0 +1,89 @@
+---
+# Redis setup tasks
+
+- name: Install Redis package
+  ansible.builtin.package:
+    name: redis
+    state: present
+
+- name: Create Redis data directory
+  ansible.builtin.file:
+    path: /var/lib/redis
+    state: directory
+    owner: redis
+    group: redis
+    mode: "0755"
+
+- name: Create Redis log directory
+  ansible.builtin.file:
+    path: /var/log/redis
+    state: directory
+    owner: redis
+    group: redis
+    mode: "0755"
+
+- name: Create Redis configuration directory
+  ansible.builtin.file:  # noqa: R114 - path from role defaults, not user input
+    path: "{{ cache_redis_config_path | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Configure Redis server
+  ansible.builtin.template:  # noqa: R114 - path from role defaults, not user input
+    src: redis.conf.j2
+    dest: "{{ cache_redis_config_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+    backup: true
+  notify: Restart redis
+
+- name: Configure Redis systemd service override
+  ansible.builtin.template:  # noqa: R114 - path from role defaults, not user input
+    src: redis.service.override.j2
+    dest: "{{ cache_redis_service_override_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+    backup: true
+  notify:
+    - Reload systemd
+    - Restart redis
+
+- name: Configure Redis password via lineinfile
+  ansible.builtin.lineinfile:  # noqa: R114 - path from role defaults, not user input
+    path: "{{ cache_redis_config_path }}"
+    regexp: '^#?\s*requirepass\s+'
+    line: "requirepass {{ cache_redis_password }}"
+    backup: true
+  notify: Restart redis
+  no_log: "{{ cache_secure_logging }}"
+
+- name: Remove unwanted Redis replication settings  # noqa: R114 R115 - path from role defaults, not user input
+  ansible.builtin.lineinfile:
+    path: "{{ cache_redis_config_path }}"
+    regexp: "{{ item_redis_pattern['pattern'] }}"
+    state: absent
+    backup: true
+  loop:
+    - pattern: '^#?\s*slaveof\s+'
+    - pattern: '^#?\s*replicaof\s+'
+    - pattern: '^#?\s*masterauth\s+'
+  loop_control:
+    loop_var: item_redis_pattern
+
+- name: Configure Redis bind address
+  ansible.builtin.lineinfile:  # noqa: R114 - path from role defaults, not user input
+    path: "{{ cache_redis_config_path }}"
+    regexp: '^#?\s*bind\s+'
+    line: "bind {{ cache_redis_bind_address }}"
+    backup: true
+  notify: Restart redis
+
+- name: Enable and start Redis service
+  ansible.builtin.service:
+    name: redis
+    enabled: true
+    state: started

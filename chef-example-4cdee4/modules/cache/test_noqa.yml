@@ -1,0 +1,12 @@
+---
+- name: Test
+  hosts: localhost
+  tasks:
+    - name: Read file
+      ansible.builtin.slurp:
+        src: /tmp/test
+      register: file_content
+
+    - name: Decode  # noqa: M005
+      ansible.builtin.set_fact:
+        decoded: "{{ file_content.content | b64decode }}"
