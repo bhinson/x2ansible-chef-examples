@@ -15,3 +15,5 @@ fastapi_tutorial_api_version: 1.0.0
 # postgres_username, postgres_password, postgres_database, postgres_host are injected at runtime
 # Security configuration
 fastapi_tutorial_secure_logging: true
+# Python for the application virtualenv: the tutorial needs Python 3.10+ (RHEL 9's python3 is 3.9)
+fastapi_tutorial_python: "{{ 'python3.12' if ansible_facts['os_family'] == 'RedHat' else 'python3' }}"

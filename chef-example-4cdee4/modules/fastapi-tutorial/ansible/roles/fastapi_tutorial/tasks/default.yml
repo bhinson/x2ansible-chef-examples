@@ -6,6 +6,8 @@
     name:
       - python3
       - python3-pip
+      - python3.12
+      - python3.12-pip
       - git
       - postgresql-server
       - postgresql-contrib
@@ -56,7 +58,7 @@
 
 - name: Create Python virtual environment  # noqa: R101 - command constructed from role defaults
   ansible.builtin.command:
-    cmd: python3 -m venv {{ fastapi_tutorial_app_path }}/venv
+    cmd: "{{ fastapi_tutorial_python }} -m venv {{ fastapi_tutorial_app_path }}/venv"
     creates: "{{ fastapi_tutorial_app_path }}/venv"
 # Install Python dependencies from requirements.txt
 
@@ -64,7 +66,7 @@
   ansible.builtin.pip:
     requirements: "{{ fastapi_tutorial_app_path }}/requirements.txt"
     virtualenv: "{{ fastapi_tutorial_app_path }}/venv"
-    virtualenv_command: python3 -m venv
+    virtualenv_command: "{{ fastapi_tutorial_python }} -m venv"
 # Configure and start PostgreSQL service
 
 - name: Enable and start PostgreSQL service
