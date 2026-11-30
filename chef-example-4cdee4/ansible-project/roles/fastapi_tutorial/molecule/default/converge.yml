@@ -1,0 +1,14 @@
+---
+- name: Converge  # noqa: R401 - molecule test downloads from github.com/dibanez/fastapi_tutorial.git
+  hosts: all
+  gather_facts: true
+  vars:
+    # PostgreSQL credential variables (simulating AAP credential injection)
+    postgres_username: fastapi
+    postgres_password: fastapi_password
+    postgres_database: fastapi_db
+    postgres_host: localhost
+  tasks:
+    - name: Include fastapi_tutorial
+      ansible.builtin.include_role:  # noqa: L038 - role-under-test resolves at runtime; unresolved only when scanned in isolation
+        name: fastapi_tutorial

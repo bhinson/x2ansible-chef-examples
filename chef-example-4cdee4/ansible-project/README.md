@@ -61,6 +61,48 @@ ansible-playbook run_cache.yml -i inventory/hosts.yml
 
 
 
+### fastapi_tutorial
+
+
+Migrated to modern Ansible
+
+
+**Target platforms:** Ubuntu, EL
+
+
+Run this role:
+
+```bash
+ansible-playbook run_fastapi_tutorial.yml -i inventory/hosts.yml
+```
+
+
+**Default variables** (override in inventory or extra vars):
+
+| Variable | Default |
+|----------|---------|
+
+| `fastapi_tutorial_app_path` | `/opt/fastapi-tutorial` |
+
+| `fastapi_tutorial_repository` | `https://github.com/dibanez/fastapi_tutorial.git` |
+
+| `fastapi_tutorial_revision` | `main` |
+
+| `fastapi_tutorial_service_port` | `8000` |
+
+| `fastapi_tutorial_service_name` | `fastapi-tutorial` |
+
+| `fastapi_tutorial_service_user` | `root` |
+
+| `fastapi_tutorial_project_name` | `FastAPI Tutorial` |
+
+| `fastapi_tutorial_api_version` | `1.0.0` |
+
+| `fastapi_tutorial_secure_logging` | `True` |
+
+
+
+
 ## Prerequisites
 
 ### Collections

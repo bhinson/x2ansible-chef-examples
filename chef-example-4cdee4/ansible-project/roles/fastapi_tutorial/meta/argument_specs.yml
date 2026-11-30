@@ -1,0 +1,71 @@
+---
+argument_specs:
+  main:
+    short_description: Deploy FastAPI Python web application with PostgreSQL backend
+    description:
+      - Installs and configures a FastAPI Python web application running under uvicorn ASGI server
+      - Clones the FastAPI tutorial application from GitHub and sets up a Python virtual environment
+      - Configures PostgreSQL database backend with user and database creation
+      - Deploys systemd service unit for automatic startup and restart capability
+    options:
+      fastapi_tutorial_app_path:
+        type: str
+        required: false
+        default: /opt/fastapi-tutorial
+        description: Installation directory for the FastAPI application
+      fastapi_tutorial_repository:
+        type: str
+        required: false
+        default: https://github.com/dibanez/fastapi_tutorial.git
+        description: Git repository URL for the FastAPI tutorial application
+      fastapi_tutorial_revision:
+        type: str
+        required: false
+        default: main
+        description: Git branch or tag to checkout from the repository
+      fastapi_tutorial_service_port:
+        type: int
+        required: false
+        default: 8000
+        description: TCP port for the FastAPI application to listen on
+      fastapi_tutorial_service_name:
+        type: str
+        required: false
+        default: fastapi-tutorial
+        description: Name of the systemd service unit
+      fastapi_tutorial_service_user:
+        type: str
+        required: false
+        default: root
+        description: User account under which the FastAPI service runs
+      fastapi_tutorial_project_name:
+        type: str
+        required: false
+        default: FastAPI Tutorial
+        description: Project name displayed in the FastAPI application
+      fastapi_tutorial_api_version:
+        type: str
+        required: false
+        default: 1.0.0
+        description: API version displayed in the FastAPI application
+      fastapi_tutorial_secure_logging:
+        type: bool
+        required: false
+        default: true
+        description: Whether to suppress logging of sensitive credential data (no_log toggle)
+      postgres_username:
+        type: str
+        required: true
+        description: PostgreSQL database username (injected by AAP credential type at runtime)
+      postgres_password:
+        type: str
+        required: true
+        description: PostgreSQL database password (injected by AAP credential type at runtime)
+      postgres_database:
+        type: str
+        required: true
+        description: PostgreSQL database name (injected by AAP credential type at runtime)
+      postgres_host:
+        type: str
+        required: true
+        description: PostgreSQL database host (injected by AAP credential type at runtime)

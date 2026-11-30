@@ -1,0 +1,273 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  vars:
+    fastapi_tutorial_app_path: /opt/fastapi-tutorial
+    fastapi_tutorial_service_name: fastapi-tutorial
+    fastapi_tutorial_service_port: 8000
+  tasks:
+    # Service verification - FastAPI tutorial service
+
+    - name: Gather service facts
+      ansible.builtin.service_facts:
+
+    - name: Assert FastAPI tutorial service is active and enabled
+      ansible.builtin.assert:
+        that:
+          - "'{{ fastapi_tutorial_service_name }}.service' in ansible_facts.services"
+          - ansible_facts.services['{{ fastapi_tutorial_service_name }}.service']['state'] == 'running'
+          - ansible_facts.services['{{ fastapi_tutorial_service_name }}.service']['status'] == 'enabled'
+        fail_msg: "FastAPI tutorial service not running or not enabled"
+
+    - name: Assert PostgreSQL service is active and enabled
+      ansible.builtin.assert:
+        that:
+          - "'postgresql.service' in ansible_facts.services"
+          - ansible_facts.services['postgresql.service']['state'] == 'running'
+          - ansible_facts.services['postgresql.service']['status'] == 'enabled'
+        fail_msg: "PostgreSQL service not running or not enabled"
+
+    # Network listening verification
+
+    - name: Check FastAPI service is listening on port 8000
+      ansible.builtin.wait_for:
+        host: 0.0.0.0
+        port: "{{ fastapi_tutorial_service_port }}"
+        state: started
+        timeout: 10
+
+    - name: Check PostgreSQL service is listening on port 5432
+      ansible.builtin.wait_for:
+        host: localhost
+        port: 5432
+        state: started
+        timeout: 10
+
+    # HTTP endpoint verification
+
+    - name: Check FastAPI root endpoint responds
+      ansible.builtin.uri:
+        url: http://localhost:{{ fastapi_tutorial_service_port }}/
+        method: GET
+        status_code: 200
+        timeout: 10
+
+    - name: Check FastAPI docs endpoint responds
+      ansible.builtin.uri:
+        url: http://localhost:{{ fastapi_tutorial_service_port }}/docs
+        method: GET
+        status_code: 200
+        timeout: 10
+
+    - name: Check FastAPI redoc endpoint responds
+      ansible.builtin.uri:
+        url: http://localhost:{{ fastapi_tutorial_service_port }}/redoc
+        method: GET
+        status_code: 200
+        timeout: 10
+
+    - name: Check FastAPI OpenAPI schema endpoint responds
+      ansible.builtin.uri:
+        url: http://localhost:{{ fastapi_tutorial_service_port }}/openapi.json
+        method: GET
+        status_code: 200
+        return_content: true
+        timeout: 10
+      register: openapi_response
+
+    - name: Assert OpenAPI schema contains expected content
+      ansible.builtin.assert:
+        that:
+          - openapi_response['content'] | length > 0
+          - "'openapi' in openapi_response['content']"
+        fail_msg: "OpenAPI schema endpoint did not return valid content"
+
+    # File and directory verification
+
+    - name: Check application directories and files exist
+      ansible.builtin.stat:
+        path: "{{ item_path }}"
+      loop:
+        - "{{ fastapi_tutorial_app_path }}"
+        - "{{ fastapi_tutorial_app_path }}/venv"
+        - "{{ fastapi_tutorial_app_path }}/.env"
+        - "{{ fastapi_tutorial_app_path }}/requirements.txt"
+        - "{{ fastapi_tutorial_app_path }}/app/main.py"
+        - /etc/systemd/system/{{ fastapi_tutorial_service_name }}.service
+      loop_control:
+        loop_var: item_path
+      register: file_stat_results
+
+    - name: Assert all application files and directories exist
+      ansible.builtin.assert:
+        that:
+          - item_result['stat']['exists']
+        fail_msg: "Required file or directory not found"
+      loop: "{{ file_stat_results['results'] }}"
+      loop_control:
+        loop_var: item_result
+
+    - name: Assert application directory is a directory
+      ansible.builtin.assert:
+        that:
+          - file_stat_results['results'][0]['stat']['isdir']
+        fail_msg: "Application path is not a directory"
+
+    - name: Assert virtual environment directory is a directory
+      ansible.builtin.assert:
+        that:
+          - file_stat_results['results'][1]['stat']['isdir']
+        fail_msg: "Virtual environment path is not a directory"
+
+    - name: Assert .env file has content
+      ansible.builtin.assert:
+        that:
+          - file_stat_results['results'][2]['stat']['size'] > 0
+        fail_msg: "Environment file is empty"
+
+    # Git repository verification
+
+    - name: Check Git repository configuration  # noqa: R101 - molecule test verifies git remote on role-managed repository
+      ansible.builtin.command:
+        cmd: git remote -v
+        chdir: "{{ fastapi_tutorial_app_path }}"
+      register: git_remote_output
+      changed_when: false
+
+    - name: Assert Git repository is configured correctly
+      ansible.builtin.assert:
+        that:
+          - "'fastapi_tutorial.git' in git_remote_output['stdout']"
+        fail_msg: "Git repository not configured correctly"
+
+    - name: Check current Git branch  # noqa: R101 - molecule test verifies git branch on role-managed repository
+      ansible.builtin.command:
+        cmd: git branch --show-current
+        chdir: "{{ fastapi_tutorial_app_path }}"
+      register: git_branch_output
+      changed_when: false
+
+    - name: Assert Git branch is main
+      ansible.builtin.assert:
+        that:
+          - git_branch_output['stdout'] == 'main'
+        fail_msg: "Git repository not on main branch"
+
+    # Python virtual environment verification
+
+    - name: Check Python version in virtual environment
+      ansible.builtin.command:
+        cmd: "{{ fastapi_tutorial_app_path }}/venv/bin/python --version"
+      register: python_version_output
+      changed_when: false
+
+    - name: Assert Python 3 is installed in virtual environment
+      ansible.builtin.assert:
+        that:
+          - "'Python 3' in python_version_output['stdout']"
+        fail_msg: "Python 3 not found in virtual environment"
+
+    - name: Check installed Python packages
+      ansible.builtin.command:
+        cmd: "{{ fastapi_tutorial_app_path }}/venv/bin/pip list"
+      register: pip_list_output
+      changed_when: false
+
+    - name: Assert required Python packages are installed
+      ansible.builtin.assert:
+        that:
+          - "'fastapi' in pip_list_output['stdout']"
+          - "'uvicorn' in pip_list_output['stdout']"
+        fail_msg: "Required Python packages not installed"
+
+    # Systemd service file verification
+
+    - name: Read systemd service file content
+      ansible.builtin.slurp:
+        src: /etc/systemd/system/{{ fastapi_tutorial_service_name }}.service
+      register: systemd_service_content
+
+    - name: Assert systemd service file contains expected configuration
+      ansible.builtin.assert:
+        that:
+          - "'FastAPI Tutorial Service' in (systemd_service_content['content'] | b64decode)"
+          - "'postgresql.service' in (systemd_service_content['content'] | b64decode)"
+          - "'uvicorn app.main:app' in (systemd_service_content['content'] | b64decode)"
+          - "'--port 8000' in (systemd_service_content['content'] | b64decode)"
+          - "'Restart=always' in (systemd_service_content['content'] | b64decode)"
+        fail_msg: "Systemd service file missing expected configuration"
+
+    # Environment configuration file verification
+
+    - name: Read .env configuration file
+      ansible.builtin.slurp:
+        src: "{{ fastapi_tutorial_app_path }}/.env"
+      register: env_file_content
+
+    - name: Assert .env file contains expected configuration
+      ansible.builtin.assert:
+        that:
+          - "'PROJECT_NAME' in (env_file_content['content'] | b64decode)"
+          - "'API_VERSION' in (env_file_content['content'] | b64decode)"
+          - "'DATABASE_URL' in (env_file_content['content'] | b64decode)"
+          - "'postgresql://' in (env_file_content['content'] | b64decode)"
+        fail_msg: "Environment file missing expected configuration"
+
+    # PostgreSQL database verification
+
+    - name: Check PostgreSQL user exists
+      ansible.builtin.shell:
+        cmd: |
+          sudo -u postgres psql -tAc "SELECT 1 FROM pg_user WHERE usename='fastapi';"
+      register: postgres_user_check
+      changed_when: false
+
+    - name: Assert PostgreSQL user exists
+      ansible.builtin.assert:
+        that:
+          - postgres_user_check['stdout'] == '1'
+        fail_msg: "PostgreSQL user 'fastapi' not found"
+
+    - name: Check PostgreSQL database exists
+      ansible.builtin.shell:
+        cmd: |
+          sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='fastapi_db';"
+      register: postgres_db_check
+      changed_when: false
+
+    - name: Assert PostgreSQL database exists
+      ansible.builtin.assert:
+        that:
+          - postgres_db_check['stdout'] == '1'
+        fail_msg: "PostgreSQL database 'fastapi_db' not found"
+
+    # Process verification
+
+    - name: Check uvicorn process is running
+      ansible.builtin.shell:
+        cmd: ps aux | grep -E '[u]vicorn app.main:app'
+      register: uvicorn_process_check
+      changed_when: false
+      failed_when: false
+
+    - name: Assert uvicorn process is running
+      ansible.builtin.assert:
+        that:
+          - uvicorn_process_check['rc'] == 0
+          - uvicorn_process_check['stdout'] | length > 0
+        fail_msg: "Uvicorn process not running"
+
+    - name: Check PostgreSQL process is running
+      ansible.builtin.shell:
+        cmd: ps aux | grep -E '[p]ostgres'
+      register: postgres_process_check
+      changed_when: false
+      failed_when: false
+
+    - name: Assert PostgreSQL process is running
+      ansible.builtin.assert:
+        that:
+          - postgres_process_check['rc'] == 0
+          - postgres_process_check['stdout'] | length > 0
+        fail_msg: "PostgreSQL process not running"

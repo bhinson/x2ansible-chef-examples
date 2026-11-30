@@ -1,0 +1,9 @@
+---
+# Validate AAP credential variables are present
+
+- name: Validate credential variables
+  ansible.builtin.include_tasks: validate_credentials.yml
+# Execute main FastAPI tutorial deployment tasks
+
+- name: Include FastAPI tutorial deployment tasks
+  ansible.builtin.include_tasks: default.yml

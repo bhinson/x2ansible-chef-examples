@@ -1,0 +1,3 @@
+---
+# Handlers for fastapi_tutorial role
+# Note: systemd daemon reload is now handled inline in tasks to ensure proper ordering

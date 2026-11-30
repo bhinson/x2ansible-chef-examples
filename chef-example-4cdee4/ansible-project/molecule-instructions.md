@@ -70,6 +70,7 @@ Without this, project syncs will fail with:
 ## Available Molecule Job Templates
 
 - **Molecule — cache** — tests the `cache` role
+- **Molecule — fastapi_tutorial** — tests the `fastapi_tutorial` role
 
 ## How to Launch from the AAP UI
 
