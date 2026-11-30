@@ -92,7 +92,7 @@
     source: "{{ item }}"
     method: scram-sha-256
     create: false
-  loop: [127.0.0.1/32, ::1/128]
+  loop: ["127.0.0.1/32", "::1/128"]
   register: fastapi_tutorial_pg_hba
   when: ansible_facts['os_family'] == 'RedHat'
 
